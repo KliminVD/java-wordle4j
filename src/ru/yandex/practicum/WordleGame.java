@@ -1,16 +1,12 @@
 package ru.yandex.practicum;
 
 import java.io.PrintWriter;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Random;
+import java.util.*;
 
 public class WordleGame {
 
     public static final int MAX_STEPS = 6;
+    private static final int LETTERS_COUNT = 'я' - 'а' + 1;
 
     private final String answer;
     private int steps;
@@ -20,6 +16,7 @@ public class WordleGame {
     private final Map<String, String> history; // слово -> подсказка
     private final WordleConstraints constraints;
     private List<String> candidates; // слова, которые ещё могут быть ответом
+    private final Set<String> suggestedWords;
     private boolean won;
 
     public WordleGame(WordleDictionary dictionary, PrintWriter log) {
@@ -38,6 +35,7 @@ public class WordleGame {
         this.constraints = new WordleConstraints(log);
         this.candidates = new ArrayList<>(dictionary.getWords());
         this.answer = dictionary.randomWord(random);
+        this.suggestedWords = new HashSet<>();
 
         log.println("Новая игра: загадано слово \"" + answer + "\", попыток " + steps
                 + ", кандидатов " + candidates.size());
@@ -91,6 +89,79 @@ public class WordleGame {
             }
         }
         return filtered;
+    }
+
+    public String suggestWord() throws GameOverException { // Слово подсказка по запросу игрока
+        if (isOver()) {
+            throw new GameOverException("Игра уже завершена");
+        }
+
+        if (candidates.isEmpty() || !candidates.contains(answer)) {
+            throw new IllegalStateException(
+                    "Список кандидатов потерял загаданное слово до конца игры: " + answer);
+        }
+
+        String hint = chooseHint();
+        suggestedWords.add(hint);
+
+        log.println("Слово-подсказка: " + hint + "; кандидатов " + candidates.size());
+        return hint;
+    }
+
+    private String chooseHint() {
+        int[] frequencies = countLetterFrequencies();
+
+        String best = null;
+        int bestScore = -1;
+
+        for (String word : candidates) {
+            if (history.containsKey(word) || suggestedWords.contains(word)) {
+                continue;
+            }
+
+            int score = scoreWord(word, frequencies);
+            if (score > bestScore) {
+                bestScore = score;
+                best = word;
+            }
+        }
+
+        if (best != null) {
+            return best;
+        }
+
+        if (!history.containsKey(answer)) {
+            return answer;
+        }
+
+        throw new IllegalStateException("Нет доступных слов-подсказок при незавершённой игре");
+    }
+
+    private int[] countLetterFrequencies() {
+        int[] frequencies = new int[LETTERS_COUNT];
+
+        for (String word : candidates) {
+            for (int i = 0; i < WordleDictionary.WORD_LENGTH; i++) {
+                frequencies[word.charAt(i) - 'а']++;
+            }
+        }
+
+        return frequencies;
+    }
+
+    private int scoreWord(String word, int[] frequencies) { // чем больше частых букв разных позиций содержит слово, тем больше информации оно даёт
+        boolean[] seen = new boolean[LETTERS_COUNT];
+        int score = 0;
+
+        for (int i = 0; i < WordleDictionary.WORD_LENGTH; i++) {
+            int index = word.charAt(i) - 'а';
+            if (!seen[index]) {
+                seen[index] = true;
+                score += frequencies[index];
+            }
+        }
+
+        return score;
     }
 
     public int getSteps() {
