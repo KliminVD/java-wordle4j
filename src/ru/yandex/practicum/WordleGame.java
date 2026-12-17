@@ -91,19 +91,26 @@ public class WordleGame {
         return filtered;
     }
 
-    public String suggestWord() throws GameOverException { // Слово подсказка по запросу игрока
+    /**
+     * Слово-подсказка по запросу игрока (пустой Enter).
+     * Попытку не тратит: ход игрок делает сам.
+     */
+    public String suggestWord() throws GameOverException, NoHintsLeftException {
         if (isOver()) {
             throw new GameOverException("Игра уже завершена");
         }
-
         if (candidates.isEmpty() || !candidates.contains(answer)) {
             throw new IllegalStateException(
                     "Список кандидатов потерял загаданное слово до конца игры: " + answer);
         }
 
         String hint = chooseHint();
-        suggestedWords.add(hint);
+        if (hint == null) {
+            throw new NoHintsLeftException(
+                    "Все подходящие слова уже показаны. Попробуйте ввести слово сами.");
+        }
 
+        suggestedWords.add(hint);
         log.println("Слово-подсказка: " + hint + "; кандидатов " + candidates.size());
         return hint;
     }
@@ -118,23 +125,13 @@ public class WordleGame {
             if (history.containsKey(word) || suggestedWords.contains(word)) {
                 continue;
             }
-
             int score = scoreWord(word, frequencies);
             if (score > bestScore) {
                 bestScore = score;
                 best = word;
             }
         }
-
-        if (best != null) {
-            return best;
-        }
-
-        if (!history.containsKey(answer)) {
-            return answer;
-        }
-
-        throw new IllegalStateException("Нет доступных слов-подсказок при незавершённой игре");
+        return best;
     }
 
     private int[] countLetterFrequencies() {

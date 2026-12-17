@@ -46,7 +46,7 @@ class WordleGameHintTest {
     }
 
     @Test
-    void suggestWordReturnsValidCandidateWithoutSpendingStep() throws GameOverException {
+    void suggestWordReturnsValidCandidateWithoutSpendingStep() throws Exception {
         String hint = game.suggestWord();
 
         assertAll(
@@ -58,7 +58,7 @@ class WordleGameHintTest {
     }
 
     @Test
-    void suggestWordDoesNotRepeatBeforeMove() throws GameOverException {
+    void suggestWordDoesNotRepeatBeforeMove() throws Exception {
         Set<String> hints = new HashSet<>();
 
         for (int i = 0; i < 5; i++) {
@@ -74,6 +74,38 @@ class WordleGameHintTest {
     }
 
     @Test
+    void hintRequestsDoNotChangeGameState() throws Exception {
+        int candidatesBefore = game.getCandidates().size();
+
+        for (int i = 0; i < 3; i++) {
+            game.suggestWord();
+        }
+
+        assertAll(
+                () -> assertEquals(6, game.getSteps()),
+                () -> assertTrue(game.getHistory().isEmpty()),
+                () -> assertEquals(candidatesBefore, game.getCandidates().size()),
+                () -> assertFalse(game.isOver())
+        );
+    }
+
+    @Test
+    void suggestWordThrowsWhenAllCandidatesShown() throws Exception {
+        Set<String> hints = new HashSet<>();
+
+        for (int i = 0; i < dictionary.getSize(); i++) {
+            hints.add(game.suggestWord());
+        }
+
+        assertAll(
+                () -> assertEquals(dictionary.getSize(), hints.size()), // все подсказки различны
+                () -> assertThrows(NoHintsLeftException.class, () -> game.suggestWord()),
+                () -> assertEquals(6, game.getSteps()),
+                () -> assertTrue(game.getHistory().isEmpty())
+        );
+    }
+
+    @Test
     void suggestedWordCanBePlayedAsMove() throws Exception {
         String hint = game.suggestWord();
         String feedback = game.makeMove(hint);
@@ -83,6 +115,20 @@ class WordleGameHintTest {
                 () -> assertEquals(5, game.getSteps()),
                 () -> assertTrue(game.getHistory().containsKey(hint))
         );
+    }
+
+    @Test
+    void playedHintIsNotSuggestedAgain() throws Exception {
+        String first = game.suggestWord();
+        game.makeMove(first);
+
+        if (game.isOver()) { // подсказка оказалась ответом
+            assertThrows(GameOverException.class, () -> game.suggestWord());
+            return;
+        }
+
+        String second = game.suggestWord();
+        assertNotEquals(first, second);
     }
 
     @Test
